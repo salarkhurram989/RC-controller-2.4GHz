@@ -1,74 +1,30 @@
 # SALARX RC Controller
 
-Android controller prototype for the user's 1:24 Y8825–Y8830-family proportional 4WD drift car.
+Android Bluetooth controller prototype for the 1:24 proportional 4WD RC drift car shown by the user. The car and packaging are marked **2.4GHz**.
 
-## Workaround: operate the original 2.4GHz remote externally
+## Important compatibility limitation
 
-The car and box confirm the **2.4GHz** band, but the exact radio protocol is not identified. Matching the frequency alone does not make a generic transmitter compatible.
+**2.4GHz is a frequency band, not a shared control protocol.** The car uses its own 2.4GHz RC receiver protocol. Android Bluetooth also operates in the 2.4GHz band, but Bluetooth packets are not automatically understood by the RC receiver.
 
-To avoid reverse-engineering or replacing the car's receiver, this project now includes an alternative architecture:
+This app can use the phone's built-in Bluetooth to communicate with a compatible external Bluetooth-to-RC transmitter/bridge. It cannot make the phone's Bluetooth chip transmit the car's unknown proprietary RC protocol by software alone. No direct-to-car Bluetooth compatibility has been established.
 
-```
-Android app --Bluetooth Classic SPP--> ESP32 bridge
-                                      |
-                                      v
-                         two external servo actuators
-                                      |
-                                      v
-                         original remote's wheel/trigger
-                                      |
-                                      v
-                      original remote transmits 2.4GHz
-                                      |
-                                      v
-                                    car
-```
+No ESP32 firmware or ESP32 requirement is included in this repository.
 
-The original remote remains the radio transmitter, so it continues using the protocol it was designed for. The ESP32 and servos would sit in an external fixture and physically move the remote's steering wheel and throttle trigger. This does not require opening or electrically modifying the car or remote.
+## Current app behavior
 
-**Important:** This is a design workaround, not a finished tested device. The mechanical cradle/linkages still need to be made and calibrated to the exact remote. Servo travel values in the firmware are placeholders. Do not attach the mechanism or power the servos against the remote until the fixture's movement has been checked safely with the car switched off and an adult helping with assembly. Never force the remote controls.
-
-## Android app
-
-The app has independent steering and throttle sliders and sends a combined command continuously while connected. It sends newline-terminated commands over Bluetooth Classic SPP:
+- Android app with steering and throttle controls.
+- Bluetooth Classic SPP device selection and connection.
+- Sends newline-terminated control messages in this format:
 
 `C,<steering>,<throttle>`
 
-- Steering: -100 (left) to +100 (right); 0 is center.
-- Throttle: -100 (reverse) to +100 (forward); 0 is neutral.
-- The app sends a heartbeat every 150 ms.
-- The bridge firmware returns both actuators to neutral if commands stop arriving or Bluetooth disconnects.
+- Steering range: -100 (left) to +100 (right), 0 center.
+- Throttle range: -100 (reverse) to +100 (forward), 0 neutral.
+- Periodic control heartbeat while connected.
 
-## ESP32 bridge firmware
+The receiver on the other end must understand this message format and generate the correct radio protocol for the car. A normal Bluetooth speaker, headset, or generic serial adapter will not drive the car.
 
-Source: `bridge/esp32_remote_actuator/esp32_remote_actuator.ino`
-
-Requirements:
-- An original ESP32 board with Bluetooth Classic SPP support (not ESP32-C3, ESP32-S2, or ESP32-S3).
-- Two small position servos and a suitable separate servo power supply.
-- The Arduino ESP32 core and the ESP32Servo library.
-- An external, stable fixture that can move the original remote's steering wheel and trigger without damaging or permanently changing it.
-
-The sketch advertises as `SALARX-RC-BRIDGE` and receives the app's SPP commands. Servo pin and travel settings are example values and must be calibrated for the chosen board and mechanical fixture. Do not assume they fit the remote as-is. Ensure the fixture cannot press the remote's controls unexpectedly.
-
-## What is and is not implemented
-
-Implemented in source:
-- Android Bluetooth Classic SPP connection to a paired bridge.
-- Independent steering and throttle sliders.
-- Combined command format and periodic heartbeat.
-- ESP32 firmware to translate those commands into two servo positions.
-- Neutral failsafe on lost commands or disconnected Bluetooth.
-
-Not yet completed or verified:
-- Physical actuator cradle/linkages for this exact transmitter.
-- Servo calibration against the remote's wheel and trigger.
-- Hardware power design and physical fit.
-- End-to-end test proving the car responds.
-
-This project does **not** claim the phone directly transmits the car's proprietary 2.4GHz packets. The workaround relies on the untouched original remote doing that transmission.
-
-## Build Android APK
+## Build APK
 
 GitHub Actions workflow: `.github/workflows/android-apk.yml`.
 
@@ -85,13 +41,12 @@ gradle assembleDebug
 
 Output: `app/build/outputs/apk/debug/app-debug.apk`.
 
-## Pairing and use
+## Pairing
 
-1. Pair the ESP32 bridge named `SALARX-RC-BRIDGE` in Android Bluetooth settings.
+1. Pair a compatible Bluetooth Classic SPP bridge in Android Bluetooth settings.
 2. Open SALARX RC and grant Bluetooth permission.
-3. Select the bridge and connect.
-4. The app controls the external actuators; the original remote then controls the car.
-5. Test with the car's drive wheels safely clear of the ground and follow safe RC operating practices.
+3. Select the paired bridge and connect.
+4. Only test with a compatible radio bridge and keep the car safely restrained during initial testing.
 
 ## Project details
 
@@ -99,4 +54,4 @@ Output: `app/build/outputs/apk/debug/app-debug.apk`.
 - Application ID: `com.salarx.rc`
 - Minimum Android: 6.0 (API 23)
 - Target SDK: 35
-- Version: 0.2.0 (workaround prototype)
+- Version: 0.3.0 (Bluetooth prototype)
